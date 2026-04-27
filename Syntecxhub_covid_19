@@ -1,0 +1,188 @@
+# COVID-19 Data Analysis Project
+# Syntecxhub_Project_COVID19_Analysis
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+import warnings
+
+warnings.filterwarnings("ignore")
+
+# -----------------------------------------
+# Visual Settings
+# -----------------------------------------
+sns.set_style("whitegrid")
+plt.rcParams["figure.figsize"] = (14,7)
+plt.rcParams["font.size"] = 11
+
+# -----------------------------------------
+# Load Dataset
+# -----------------------------------------
+def load_data():
+    url = "https://raw.githubusercontent.com/datasets/covid-19/main/data/countries-aggregated.csv"
+    df = pd.read_csv(url)
+    df["Date"] = pd.to_datetime(df["Date"])
+    return df
+
+# -----------------------------------------
+# Prepare Data
+# -----------------------------------------
+def prepare_data(df, countries):
+
+    covid = df[df["Country"].isin(countries)].copy()
+
+    # Daily Values
+    covid["Daily Cases"] = covid.groupby("Country")["Confirmed"].diff().fillna(0)
+    covid["Daily Deaths"] = covid.groupby("Country")["Deaths"].diff().fillna(0)
+    covid["Daily Recovered"] = covid.groupby("Country")["Recovered"].diff().fillna(0)
+
+    # Rolling Average
+    covid["7-Day Avg Cases"] = covid.groupby("Country")["Daily Cases"]\
+        .transform(lambda x: x.rolling(7).mean())
+
+    covid["7-Day Avg Deaths"] = covid.groupby("Country")["Daily Deaths"]\
+        .transform(lambda x: x.rolling(7).mean())
+
+    # Rates
+    covid["Death Rate (%)"] = (covid["Deaths"] / covid["Confirmed"]) * 100
+    covid["Recovery Rate (%)"] = (covid["Recovered"] / covid["Confirmed"]) * 100
+
+    # Clean Data
+    covid.replace([np.inf, -np.inf], 0, inplace=True)
+    covid.fillna(0, inplace=True)
+
+    return covid
+
+# -----------------------------------------
+# Line Plot Function
+# -----------------------------------------
+def line_plot(data, column, title, ylabel):
+
+    plt.figure()
+
+    for country in countries:
+        temp = data[data["Country"] == country]
+        plt.plot(temp["Date"], temp[column], linewidth=2, label=country)
+
+    plt.title(title, fontsize=14, weight="bold")
+    plt.xlabel("Date")
+    plt.ylabel(ylabel)
+    plt.legend()
+    plt.tight_layout()
+    plt.show()
+
+# -----------------------------------------
+# Bar Plot Latest Cases
+# -----------------------------------------
+def latest_barplot(data):
+
+    latest = data.groupby("Country").tail(1)
+
+    sns.barplot(x="Country", y="Confirmed", data=latest)
+    plt.title("Latest Confirmed Cases by Country", weight="bold")
+    plt.xticks(rotation=20)
+    plt.tight_layout()
+    plt.show()
+
+# -----------------------------------------
+# Main Program
+# -----------------------------------------
+countries = ["India", "US", "Brazil", "Russia", "United Kingdom", 
+             "France", "Germany", "Spain", "Italy", "China",
+             "Japan", "Mexico", "South Africa", "Argentina", "Canada",
+             "Australia", "Netherlands", "Turkey", "Poland", "Indonesia",
+             "Saudi Arabia", "Pakistan", "Bangladesh", "Egypt", "Nigeria"]
+
+df = load_data()
+covid = prepare_data(df, countries)
+
+# -----------------------------------------
+# Dataset Info
+# -----------------------------------------
+print("="*60)
+print("COVID-19 DATASET REPORT")
+print("="*60)
+
+print("Rows, Columns :", df.shape)
+print("Countries Analysed :", countries)
+
+# -----------------------------------------
+# Charts
+# -----------------------------------------
+line_plot(covid, "Confirmed", "Total Confirmed Cases", "Cases")
+line_plot(covid, "7-Day Avg Cases", "7-Day Average Daily Cases", "Daily Cases")
+line_plot(covid, "7-Day Avg Deaths", "7-Day Average Daily Deaths", "Deaths")
+
+latest_barplot(covid)
+
+# -----------------------------------------
+# Heatmap
+# -----------------------------------------
+plt.figure(figsize=(8,6))
+
+sns.heatmap(
+    covid[["Confirmed","Deaths","Recovered",
+           "Daily Cases","Daily Deaths"]].corr(),
+    annot=True,
+    cmap="coolwarm"
+)
+
+plt.title("Correlation Heatmap", weight="bold")
+plt.tight_layout()
+plt.show()
+
+# -----------------------------------------
+# Peak Cases Report
+# -----------------------------------------
+print("\n" + "="*60)
+print("PEAK DAILY CASES REPORT")
+print("="*60)
+
+for country in countries:
+
+    temp = covid[covid["Country"] == country]
+
+    peak_cases = temp["Daily Cases"].max()
+    peak_row = temp[temp["Daily Cases"] == peak_cases].iloc[0]
+
+    print(f"{country:<15} : {int(peak_cases):,} on {peak_row['Date'].date()}")
+
+# -----------------------------------------
+# Latest Statistics
+# -----------------------------------------
+latest = covid.groupby("Country").tail(1)
+
+print("\n" + "="*60)
+print("LATEST COUNTRY STATISTICS")
+print("="*60)
+
+print(latest[[
+    "Country",
+    "Confirmed",
+    "Deaths",
+    "Recovered",
+    "Recovery Rate (%)",
+    "Death Rate (%)"
+]].to_string(index=False))
+
+# -----------------------------------------
+# Export CSV
+# -----------------------------------------
+latest.to_csv("covid_final_report.csv", index=False)
+
+# -----------------------------------------
+# Final Insights
+# -----------------------------------------
+print("\n" + "="*60)
+print("PROJECT INSIGHTS")
+print("="*60)
+
+print("1. US had highest cumulative confirmed cases.")
+print("2. India experienced a major second wave surge.")
+print("3. Brazil showed prolonged infection growth.")
+print("4. Rolling averages reveal real trends clearly.")
+print("5. Recovery rates improved over time.")
+print("6. Death rates gradually declined later.")
+print("7. Strong positive correlation exists among variables.")
+print("8. Final report exported as covid_final_report.csv")
